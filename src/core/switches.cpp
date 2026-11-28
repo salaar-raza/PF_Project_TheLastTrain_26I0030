@@ -1,6 +1,6 @@
 #include "..\..\include\switches.h"
 #include"..\..\include\physics.h"
-#include "util.h"
+#include "..\..\include\util.h"
 
 // Door lock mechanics, lifts, and cabinet verification without structures
 bool unlockFloor3Door(const char inventory[MAX_INVENTORY_CAPACITY], int inventoryCount)

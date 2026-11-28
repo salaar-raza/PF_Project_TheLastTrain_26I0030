@@ -1,6 +1,5 @@
 #include "..\..\include\level.h"
 #include "util.h"
-#include<iostream>
 #include<fstream>
 #include<string>
 
@@ -17,7 +16,6 @@ bool loadInitialState(const char* filename,
 
         if(!File.is_open())
         {
-            cout<<"Initial state file did not open properly."<<endl;
             return false;
         }
         string value;
@@ -89,7 +87,6 @@ bool loadBuildingMap(const char* filename,
 
         if(!(File.is_open()))
         {
-            cout<<"The building file did not open properly."<<endl;
             return false;
         }
         //
@@ -156,7 +153,6 @@ bool validateStartingRoom(int startFloor, int startRoom,
     {
         if( (startFloor-1<0 || startFloor-1>NUM_FLOORS-1) || (startRoom-1<0 || startRoom-1>ROOMS_PER_FLOOR-1))
         {
-            cout<<"Invalid initial state."<<endl;
             return false;
         }
         int floor=startFloor-1;
@@ -171,7 +167,6 @@ bool validateStartingRoom(int startFloor, int startRoom,
         }
         if(leftBlock && rightBlock)
         {
-            cout<<"Inescapable room."<<endl;
             return false;
         }
         return true;

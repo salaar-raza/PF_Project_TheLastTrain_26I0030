@@ -4,6 +4,13 @@
 #include "..\..\include\logger.h"
 #include "..\..\include\viewer_iface.h"
 #include "..\..\include\util.h"
+#include<thread>
+#include<chrono>
+#include<iostream>
+#include<string>
+#include<fstream>
+#include<cmath>
+#include<algorithm>
 
 // Modular simulation loop using primitive variables
 bool checkEndConditions(int energy, int time, const bool objectives[NUM_OBJECTIVES])
@@ -298,6 +305,155 @@ bool handleMoveCommand(int targetFloor, int targetRoom,
     return true;
 
 }
+//Making some helper functions before runSimulation()
+void commandListPrint()
+{
+    cout<<"To move: {target floor}{target room}"<<endl;
+    cout<<"To collect an item: type 'collect'"<<endl;
+    cout<<"To remove an item from inventory: type 'remove'"<<endl;
+    cout<<"To inspect the room: type 'inspect'"<<endl;
+    cout<<"To interact: type 'interact'"<<endl;
+    cout<<"To exit the game: type 'exit'"<<endl;
+    cout<<"To save the game: type 'save'"<<endl;
+    cout<<"To escape through the train: type 'escape'"<<endl;
+}
+
+bool hasSaveFile(const char* filename)
+{
+    ifstream savefile(filename);
+    if(savefile.good())
+        return true;
+    return false;
+}
+
+int countObjectives(const char objectives[NUM_OBJECTIVES])
+{
+    int objectiveCount=0;
+    for(int i=0; i<NUM_OBJECTIVES; i++)
+    {
+        if(objectives[i]==true)
+            objectiveCount++;
+    }
+    return objectiveCount;
+}
+void getErrorMessage(int playerFloor,int playerRoom,int targetFloor,int targetRoom,const bool objectives[NUM_OBJECTIVES],int objectiveCount,const char inventory[MAX_INVENTORY_CAPACITY],int inventoryCount,const char horizontalConn[NUM_FLOORS][ROOMS_PER_FLOOR-1],int emergencyTripsLeft,string& statusMessage)
+{
+    statusMessage="";
+    if(playerFloor==targetFloor)
+    {
+        if(playerRoom!=targetRoom)
+        {
+            if(abs(playerRoom-targetRoom)==1)
+            {
+                if((horizontalConn[playerFloor-1][min(playerRoom, targetRoom)-1]=='L') && (unlockFloor3Door(inventory, inventoryCount)==false))
+                {
+                    statusMessage= "You are trying to move through a locked door!\nHint: Locked door requires a master key";
+                    return;
+                }
+                if(horizontalConn[playerFloor-1][min(playerRoom, targetRoom)-1]=='#')
+                {
+                    statusMessage= "You can not move through a solid wall";
+                    return;
+                }
+            }
+            else
+            {
+                statusMessage="You can only move to the adjacent rooms";
+                return;
+            }
+        }
+        else
+        {
+            statusMessage="You remained in the same room";
+            return;
+        }
+        return;
+    }
+    else
+    {
+        //copying into shorter variables just for some cleanliness
+        int pF=playerFloor,
+            pR=playerRoom,
+            tF=targetFloor,
+            tR=targetRoom;
+        
+        if ((pF == 1 || pF == 2) && (pR == 2 || pR == 3))
+        {
+            if ((tF != 1 && tF != 2) || (tR != 2 && tR != 3))
+            {
+                statusMessage = "You can only move between floors 1 & 2 using lift 1";
+            }
+            return;
+        }
+        if(pR==tR)
+        {
+            if((pF==1 && pR==1) && (tF!=2))
+            {
+                statusMessage="You can not move more than one floor using a staircase";
+                return;
+            }
+            else if((pF==2 && pR==1) && (tF!=3 && tF!=1))
+            {
+                statusMessage="You can not move more than one floor using a staircase";
+                return;
+            }
+            else if((pF==3 && pR==1) && (tF!=2))
+            {
+                statusMessage="You can not move more than one floor using a staircase";
+                return;
+            }
+            else if((pF==4 && pR==1) && (tF!=5))
+            {
+                statusMessage="You can not move more than one floor using a staircase";
+                return;
+            }
+            else if((pF==5 && pR==1) && (tF!=4))
+            {
+                statusMessage="You can not move more than one floor using a staircase";
+                return;
+            }
+            else if((pF==2 && pR==4) && (tF!=4 && tF!=5))
+            {
+                statusMessage="Lift 2 runs between only floors 2,4 and 5";
+                return;
+            }
+            else if((pF==4 && pR==4) && (tF!=2 && tF!=5))
+            {
+                statusMessage="Lift 2 runs between only floors 2,4 and 5";
+                return;
+            }
+            else if((pF==5 && pR==4) && (tF!=2 && tF!=4))
+            {
+                statusMessage="Lift 2 runs between only floors 2,4 and 5";
+                return;
+            }
+            else if((pF==2 || pF==4 || pF==5) && (pR==4) && (tF==2 || tF==4 || tF==5) && (objectives[OBJ_FUSE_INSTALLED]==false) && (hasItem(inventory, inventoryCount, ENT_EMERGENCY_CARD)==false))
+            {
+                statusMessage="Lift 2 must be operational or you must have an access card with unused emergency trips to use lift 2";
+                return;
+            }
+            else if((pR!=1 && pR!=4))
+            {
+                statusMessage="This room does not support floor change";
+                return;
+            }
+            else if(pR==4 && (pF!=2 && pF!=4 && pF!=5))
+            {
+                statusMessage="This room does not support floor change";
+                return;
+            }
+            return;
+        }
+        else
+        {
+           statusMessage="This room does not support floor change";
+           return;
+        }
+        return;
+    }
+    
+}
+
 void runSimulation(int& playerFloor, int& playerRoom,
                    int& energy, int& time, int& score,
                    char inventory[MAX_INVENTORY_CAPACITY], int& inventoryCount,
@@ -305,3 +461,409 @@ void runSimulation(int& playerFloor, int& playerRoom,
                    char horizontalConn[NUM_FLOORS][ROOMS_PER_FLOOR - 1],
                    char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
                    int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR])
+{
+    char start;
+    this_thread::sleep_for(chrono::seconds(3));
+    cout<<"Press enter to begin..."<<endl;
+    do
+    {
+        cin.get(start);
+        if(start=='\n')
+        {
+            clearScreen();
+            break;
+        }
+    }
+    while(true);
+    cout<<"\033[32mWELCOME TO THE LAST TRAIN\033[0m"<<endl;
+    this_thread::sleep_for(chrono::seconds(3));
+    clearScreen();
+
+    if(hasSaveFile("../../out/savegame.txt"))
+    {
+        char savegameAsk;
+        cout<<"A saved game was found. Do you want to load into it? [Y/N]"<<endl;
+        while(cin>>savegameAsk)
+        {
+            if(toupper(savegameAsk)=='Y')
+            {
+                loadGameStateFromFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+                break;
+            }
+            else if(toupper(savegameAsk)=='N')
+            {
+                break;
+            }
+        }
+    }
+    
+
+    bool simRunning=true;
+    string statusMessage="Enter an action/move or type 'help' for a list of commands.";
+
+    while(simRunning)
+    {
+        string playerCommand;
+        clearScreen();
+        cout<<statusMessage<<endl;
+        renderDashboard(playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, emergencyTripsLeft);
+        renderAsciiBuilding(playerFloor, playerRoom);
+        renderRoomDetails(playerFloor, playerRoom, roomEntities, entityCounts[playerFloor-1][playerRoom-1]);
+        renderObjectivesChecklist(objectives);
+
+        int targetFloor=0;
+        int targetRoom=0;
+
+        while(cin>>playerCommand)
+        {
+            if(playerCommand=="collect" || playerCommand=="remove" || playerCommand=="inspect" || playerCommand=="interact" || playerCommand=="exit" || playerCommand=="save" || playerCommand=="help" || playerCommand=="escape")
+                break;
+            else if(playerCommand.length()==2)
+            {
+                if(((int)playerCommand[0]-'0'<=5 && (int)playerCommand[0]-'0'>0) && ((int)playerCommand[1]-'0'<=4 && (int)playerCommand[1]-'0'>0))
+                {
+                    targetFloor=(int)playerCommand[0]-'0';
+                    targetRoom=(int)playerCommand[1]-'0';
+                    break;
+                }
+            }
+            else
+            {
+                cout<<"Invalid command. Enter a valid command or type 'help' for a list of commands"<<endl;
+                continue;
+            }
+        }
+        if(playerCommand=="exit")
+        {
+            saveGameStateToFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+            cout<<"Saving before exiting..."<<endl;
+            writeGameSummaryReport("../../out/game_summary.txt", score,energy, time, objectives, objectives[OBJ_MISSION_WON]);
+            this_thread::sleep_for(chrono::seconds(3));
+            return;
+        }
+        else if(playerCommand=="save")
+        {
+            saveGameStateToFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+            cout<<"Saving..."<<endl;
+            this_thread::sleep_for(chrono::seconds(3));
+            statusMessage="Saved successfully!";
+            continue;
+        }
+        else if(targetFloor!=0 && targetRoom!=0)
+        {
+            bool lift2Operational=objectives[OBJ_FUSE_INSTALLED];
+            int objectiveCount=countObjectives(objectives);
+            char outConnType;
+            if(isDirectlyConnected(playerFloor, playerRoom, targetFloor, targetRoom, horizontalConn, outConnType))
+            {
+                if(canTraverse(targetFloor, targetRoom, outConnType, inventory, inventoryCount, emergencyTripsLeft, lift2Operational))
+                {
+                    if(playerFloor==targetFloor && horizontalConn[playerFloor][min(playerRoom,targetRoom)]==CONN_LOCKED_DOOR && hasItem(inventory, inventoryCount, ENT_MASTER_KEY))
+                        handleUseCommand(ENT_MASTER_KEY, playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives);
+
+                    handleMoveCommand(targetFloor, targetRoom, playerFloor, playerRoom, energy, time, horizontalConn, inventory, inventoryCount, emergencyTripsLeft, lift2Operational);
+                    statusMessage="Moved to floor "+to_string(targetFloor)+" room "+to_string(targetRoom);
+                    continue;
+                }
+                else
+                {
+                    getErrorMessage(playerFloor, playerRoom, targetFloor, targetRoom, objectives, objectiveCount, inventory, inventoryCount, horizontalConn, emergencyTripsLeft, statusMessage);
+                    continue;
+                }
+            }
+            else
+            {
+                getErrorMessage(playerFloor, playerRoom, targetFloor, targetRoom, objectives, objectiveCount, inventory, inventoryCount, horizontalConn, emergencyTripsLeft, statusMessage);
+                continue;
+            }
+        }
+        else if(playerCommand=="collect")
+        {
+            if(inventoryCount>=MAX_INVENTORY_CAPACITY)
+            {
+                statusMessage="Inventory limit reached (5/5)!";
+                continue;
+            }
+            if(entityCounts[playerFloor-1][playerRoom-1]==0)
+            {
+                statusMessage="No entity in the room";
+                continue;
+            }
+            else if(entityCounts[playerFloor-1][playerRoom-1]==1)
+            {
+                if(roomEntities[playerFloor-1][playerRoom-1][0]==ENT_CAT)
+                {
+                    if(!hasItem(inventory, inventoryCount, ENT_CAT_CARRIER))
+                    {
+                        statusMessage="A cat requires a cat carrier to collect";
+                        continue;
+                    }
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][0]==ENT_CONTROL_PANEL)
+                {
+                    statusMessage="This entity is non-collectible";
+                    continue;
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][0]==ENT_CABINET_TRAIN_KEY)
+                {
+                    if(!objectives[OBJ_CABINET_UNLOCKED])
+                    {
+                        statusMessage="Collecting the train key required unlocking the cabinet first";
+                        continue;
+                    }
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][0]==ENT_PASSENGER)
+                {
+                    statusMessage="This entity is non-collectible";
+                    continue;
+                }
+                statusMessage="Collected "+ getEntityName(roomEntities[playerFloor-1][playerRoom-1][0]);
+                handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][0], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives);
+                continue;
+            }
+            else if(entityCounts[playerFloor-1][playerRoom-1]>1)
+            {
+                int selectItem=0;
+                cout<<"Enter the item number you want to collect: ";
+                while(cin>>selectItem)
+                {
+                    if(selectItem<=entityCounts[playerFloor-1][playerRoom-1] && selectItem>0)
+                        break;
+                    else
+                        cout<<"Enter a valid number: "<<endl;
+                }
+                if(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]==ENT_CAT)
+                {
+                    if(!hasItem(inventory, inventoryCount, ENT_CAT_CARRIER))
+                    {
+                        statusMessage="A cat requires a cat carrier to collect";
+                        continue;
+                    }
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]==ENT_CONTROL_PANEL)
+                {
+                    statusMessage="This entity is non-collectible";
+                    continue;
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]==ENT_CABINET_TRAIN_KEY)
+                {
+                    if(!objectives[OBJ_CABINET_UNLOCKED])
+                    {
+                        statusMessage="Collecting the train key required unlocking the cabinet first";
+                        continue;
+                    }
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]==ENT_PASSENGER)
+                {
+                    statusMessage="This entity is non-collectible";
+                    continue;
+                }
+                statusMessage="Collected "+ getEntityName(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]);
+                handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][selectItem-1], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives);
+                continue;
+            }
+        }
+        else if(playerCommand=="inspect")
+        {
+            if(objectives[OBJ_CLUE_4] && objectives[OBJ_CLUE_2] && objectives[OBJ_CLUE_7])
+            {
+                statusMessage="All clues have already been found. Nothing left to inspect";
+                continue;
+            }
+            bool clue2=false, clue4=false, clue7=false;
+
+            for(int i=0; i<entityCounts[playerFloor-1][playerRoom-1]; i++)
+            {
+                if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_CLUE_2)
+                    clue2=true;
+                else if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_CLUE_4)
+                    clue4=true;
+                else if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_CLUE_7)
+                    clue7=true;
+            }
+            if(!clue2 && !clue4 && !clue7)
+            {
+                statusMessage="No clue found in the room";
+                continue;
+            }
+            else
+            {
+                statusMessage="Clues found:";
+                if(clue2)
+                    statusMessage+=" 2";
+                if(clue4)
+                    statusMessage+=" 4";
+                if(clue7)
+                    statusMessage+=" 7";
+            }
+            handleInspectCommand(playerFloor, playerRoom, energy, time, roomEntities, entityCounts[playerFloor-1][playerRoom-1], objectives, score);
+            continue;
+        }
+        else if(playerCommand=="interact")
+        {
+            if(entityCounts[playerFloor-1][playerRoom-1]==0)
+            {
+                statusMessage="No entity in the room";
+                continue;
+            }
+            bool passenger=false, cabinet=false, panel=false;
+            for(int i=0; i<entityCounts[playerFloor-1][playerRoom-1]; i++)
+            {
+                if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_PASSENGER)
+                {
+                    passenger=true;
+                    break;
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_CABINET_TRAIN_KEY)
+                {
+                    cabinet=true;
+                    break;
+                }
+                else if(roomEntities[playerFloor-1][playerRoom-1][i]==ENT_CONTROL_PANEL)
+                {
+                    panel=true;
+                    break;
+                }
+            }
+            if(passenger)
+            {
+                cout<<"Passenger found in the room..."<<endl;
+                if(objectives[OBJ_PASSENGER_RESCUED])
+                {
+                    statusMessage="Passenger already rescued";
+                    continue;
+                }
+                else
+                {
+                    if(hasItem(inventory, inventoryCount, ENT_MEDICAL_KIT))
+                    {
+                        statusMessage="Passenger rescued!";
+                        objectives[OBJ_PASSENGER_RESCUED]=true;
+                        removeItem(inventory, inventoryCount, ENT_MEDICAL_KIT);
+                        continue;
+                    }
+                    statusMessage="You can rescue the passenger using a medical kit";
+                    continue;
+                }
+            }
+            else if(cabinet)
+            {
+                if(objectives[OBJ_CABINET_UNLOCKED])
+                {
+                    statusMessage="Cabinet is already unlocked. You can collect the item inside";
+                    continue;
+                }
+                string code;
+                cout<<"A cabinet! Enter the secret 3-digit code to unlock: ";
+                while(cin>>code)
+                {
+                    if(code.length()!=3)
+                    {
+                        cout<<"The code must be 3-digit! Re-enter: ";
+                    }
+                    else
+                    {
+                        if((code[0]>='0'&& code[0]<='9') && (code[1]>='0' && code[1]<='9') && (code[2] >='0' && code[2] <='9'))
+                            break;
+                        else
+                            cout<<"Enter only numbers! Re-enter: ";
+                    }
+                }
+                if(handleUnlockCabinetCommand(code, playerFloor, playerRoom, objectives, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1]))
+                {
+                    statusMessage="The cabinet unlocked!";
+                    continue;
+                }
+                else
+                {
+                    statusMessage="Wrong code!";
+                    continue;
+                }
+            }
+            else if(panel)
+            {
+                if(objectives[OBJ_FUSE_INSTALLED])
+                {
+                    statusMessage="Fuse is already installed. Lift 2 is operational";
+                    continue;
+                }
+
+                if(hasItem(inventory, inventoryCount, ENT_FUSE))
+                {
+                    statusMessage="Fuse installed in the control panel!";
+                    handleUseCommand(ENT_FUSE, playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives);
+                    continue;
+                }
+                else
+                {
+                    statusMessage="You need a fuse to install at the terminal";
+                    continue;
+                }
+            }
+            else
+            {
+                statusMessage="No interactable entities in the room";
+                continue;
+            }
+        }
+        else if(playerCommand=="help")
+        {
+            commandListPrint();
+            cout<<"Press enter to return to game..."<<endl;
+            cin.ignore(10000, '\n');
+            do
+            {
+                cin.get(start);
+                if(start=='\n')
+                {
+                    clearScreen();
+                    break;
+                }
+            }
+            while(true);
+            continue;
+        }
+        else if(playerCommand=="remove")
+        {
+            if(inventoryCount==0)
+            {
+                statusMessage="You have no item in the inventory";
+                continue;
+            }
+            int itemNumber;
+            cout<<"Enter the number of item (from your inventory) you want to remove: ";
+            while(cin>>itemNumber)
+            {
+                if(itemNumber>0 && itemNumber<=inventoryCount)
+                    break;
+                else
+                {
+                    cout<<"Enter a valid number (1-"<<inventoryCount<<"): ";
+                }
+            }
+            statusMessage="Item removed!";
+            removeItem(inventory, inventoryCount, inventory[itemNumber-1]);
+            continue;
+        }
+        else if(playerCommand=="escape")
+        {
+            if(playerFloor!=5 || playerRoom!=2)
+            {
+                statusMessage="Can not escape from this room";
+                continue;
+            }
+            if(objectives[OBJ_TRAIN_KEY])
+            {
+                applyScoreDelta(score, SCORE_PREPARE_TRAIN);
+                statusMessage="Boarded the train";
+                objectives[OBJ_MISSION_WON]=true;
+                break;
+            }
+            else
+            {
+                statusMessage="You need a train key to prepare and board the train";
+                continue;
+            }
+        }
+    }
+}

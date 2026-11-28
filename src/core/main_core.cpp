@@ -1,7 +1,7 @@
-#include "simulator.h"
-#include "level.h"
-#include "logger.h"
-#include "viewer_iface.h"
+#include "..\..\include\simulator.h"
+#include "..\..\include\level.h"
+#include "..\..\include\logger.h"
+#include "..\..\include\viewer_iface.h"
 #include <iostream>
 
 int main() {
@@ -24,8 +24,8 @@ int main() {
     char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM];
     int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR] = { 0 };
 
-    const char* mapFile = "data/building.txt";
-    const char* initStateFile = "data/initial-state.txt";
+    const char* mapFile = "../../data/building.txt";
+    const char* initStateFile = "../../data/initial-state.txt";
 
     if (!loadBuildingMap(mapFile, horizontalConn, roomEntities, entityCounts)) {
         std::cerr << "Error: Could not load " << mapFile << "\n";
@@ -35,6 +35,11 @@ int main() {
     if (!loadInitialState(initStateFile, playerFloor, playerRoom, energy, time, score,
                           inventory, inventoryCount, objectives, emergencyTripsLeft)) {
         std::cerr << "Error: Could not load " << initStateFile << "\n";
+        return 1;
+    }
+    if(!validateStartingRoom(playerFloor, playerRoom, horizontalConn))
+    {
+        cout<<"Error: Starting room is inescapable."<<endl;
         return 1;
     }
 

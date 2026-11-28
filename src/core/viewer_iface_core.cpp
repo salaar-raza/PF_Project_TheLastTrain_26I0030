@@ -130,7 +130,7 @@ void renderAsciiBuilding(int playerFloor,int playerRoom)
                         if(i!=48)
                         {
                             if(playerFloor==floor && playerRoom==room)
-                                cout<<"| F"<<floor<<"R"<<room<<"   ME ";
+                                cout<<"| F"<<floor<<"R"<<room<<"   \033[31mME\033[0m ";
                             else
                                 cout<<"| F"<<floor<<"R"<<room<<"      ";
                         }
