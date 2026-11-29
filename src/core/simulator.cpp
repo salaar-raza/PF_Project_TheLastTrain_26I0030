@@ -2,6 +2,7 @@
 #include "..\..\include\physics.h"
 #include "..\..\include\switches.h"
 #include "..\..\include\logger.h"
+#include "..\..\include\level.h"
 #include "..\..\include\viewer_iface.h"
 #include "..\..\include\util.h"
 #include<thread>
@@ -11,6 +12,8 @@
 #include<fstream>
 #include<cmath>
 #include<algorithm>
+
+using namespace std;
 
 // Modular simulation loop using primitive variables
 bool checkEndConditions(int energy, int time, const bool objectives[NUM_OBJECTIVES])
@@ -41,30 +44,22 @@ bool handleUnlockCabinetCommand(const char* code, int currentFloor, int currentR
     if(!(currentFloor==5 && currentRoom==1))
         return false;
 
-    if(!(objectives[OBJ_CLUE_4] && objectives[OBJ_CLUE_2] && objectives[OBJ_CLUE_7]))
+    if(objectives[OBJ_CABINET_UNLOCKED])
+        return false;
+
+
+    if(code==nullptr || (code[0]!='4' || code[1]!='2' || code[2]!='7' || code[3]!='\0'))
         return false;
     else
     {
-        if(code==nullptr || (code[0]!='4' || code[1]!='2' || code[2]!='7' || code[3]!='\0'))
-            return false;
-        else
+        for(int i=0; i<entityCount; i++)
         {
-            for(int i=0; i<entityCount; i++)
+            if(roomEntities[currentFloor-1][currentRoom-1][i]=='^')
             {
-                if(roomEntities[currentFloor-1][currentRoom-1][i]=='^')
-                {
-                    roomEntities[currentFloor-1][currentRoom-1][i]=ENT_NONE;
-
-                //shifting to left
-                    for(int j=i; j<entityCount-1; j++)
-                        roomEntities[currentFloor-1][currentRoom-1][j]=roomEntities[currentFloor-1][currentRoom-1][j+1];
-
-                    roomEntities[currentFloor - 1][currentRoom - 1][entityCount-1] = ENT_NONE;
-                    entityCount--;
-                    objectives[OBJ_CABINET_UNLOCKED]=true;
-                    score+=SCORE_CABINET_UNLOCK;
-                    return true;
-                }
+                objectives[OBJ_CABINET_UNLOCKED]=true;
+                score+=SCORE_CABINET_UNLOCK;
+                return true;
+                
             }
         }
     }
@@ -153,7 +148,7 @@ bool handleCollectCommand(char itemSymbol, int currentFloor, int currentRoom,
     if(hasItem(inventory, inventoryCount, itemSymbol))
         return false;
 
-    if (itemSymbol == ENT_CLUE_2 || itemSymbol == ENT_CLUE_4 || itemSymbol == ENT_CLUE_7)
+    if (itemSymbol == ENT_CLUE_2 || itemSymbol == ENT_CLUE_4 || itemSymbol == ENT_CLUE_7 || itemSymbol==ENT_PASSENGER || itemSymbol==ENT_CONTROL_PANEL)
         return false;
     
     if(itemSymbol!=ENT_ENERGY_PACK && itemSymbol!=ENT_EMERGENCY_TOOLKIT && itemSymbol!=ENT_OBSERVATION_TOKEN)
@@ -165,9 +160,14 @@ bool handleCollectCommand(char itemSymbol, int currentFloor, int currentRoom,
         }
         else if(itemSymbol==ENT_CABINET_TRAIN_KEY)
         {
-            objectives[OBJ_TRAIN_KEY]=true;
-            applyResourceDelta(energy, time, COST_ITEM_PICKUP_ENERGY, COST_ITEM_PICKUP_TIME);
-            applyScoreDelta(score, SCORE_TRAIN_KEY);
+            if(objectives[OBJ_CABINET_UNLOCKED])
+            {
+                objectives[OBJ_TRAIN_KEY]=true;
+                applyResourceDelta(energy, time, COST_ITEM_PICKUP_ENERGY, COST_ITEM_PICKUP_TIME);
+                applyScoreDelta(score, SCORE_TRAIN_KEY);
+            }
+            else
+                return false;
         }
         else if(itemSymbol==ENT_FUSE)
         {
@@ -326,7 +326,7 @@ bool hasSaveFile(const char* filename)
     return false;
 }
 
-int countObjectives(const char objectives[NUM_OBJECTIVES])
+int countObjectives(const bool objectives[NUM_OBJECTIVES])
 {
     int objectiveCount=0;
     for(int i=0; i<NUM_OBJECTIVES; i++)
@@ -463,8 +463,9 @@ void runSimulation(int& playerFloor, int& playerRoom,
                    int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR])
 {
     char start;
-    this_thread::sleep_for(chrono::seconds(3));
     cout<<"Press enter to begin..."<<endl;
+    cin.clear();
+    cin.ignore(10000, '\n');
     do
     {
         cin.get(start);
@@ -479,7 +480,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
     this_thread::sleep_for(chrono::seconds(3));
     clearScreen();
 
-    if(hasSaveFile("../../out/savegame.txt"))
+    if(hasSaveFile("out/savegame.txt"))
     {
         char savegameAsk;
         cout<<"A saved game was found. Do you want to load into it? [Y/N]"<<endl;
@@ -487,7 +488,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
         {
             if(toupper(savegameAsk)=='Y')
             {
-                loadGameStateFromFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+                loadGameStateFromFile("out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
                 break;
             }
             else if(toupper(savegameAsk)=='N')
@@ -512,11 +513,11 @@ void runSimulation(int& playerFloor, int& playerRoom,
         }
         string playerCommand;
         clearScreen();
-        cout<<statusMessage<<endl;
         renderDashboard(playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, emergencyTripsLeft);
         renderAsciiBuilding(playerFloor, playerRoom);
         renderRoomDetails(playerFloor, playerRoom, roomEntities, entityCounts[playerFloor-1][playerRoom-1]);
         renderObjectivesChecklist(objectives);
+        cout<<endl<<"\033[33m"<<statusMessage<<"\033[0m"<<endl;
 
         int targetFloor=0;
         int targetRoom=0;
@@ -546,15 +547,15 @@ void runSimulation(int& playerFloor, int& playerRoom,
         }
         if(playerCommand=="exit")
         {
-            saveGameStateToFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+            saveGameStateToFile("out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
             cout<<"Saving before exiting..."<<endl;
-            writeGameSummaryReport("../../out/game_summary.txt", score,energy, time, objectives, objectives[OBJ_MISSION_WON]);
+            writeGameSummaryReport("out/game_summary.txt", score,energy, time, objectives, objectives[OBJ_MISSION_WON]);
             this_thread::sleep_for(chrono::seconds(3));
             return;
         }
         else if(playerCommand=="save")
         {
-            saveGameStateToFile("../../out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
+            saveGameStateToFile("out/savegame.txt", playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives, emergencyTripsLeft, roomEntities, entityCounts);
             cout<<"Saving..."<<endl;
             this_thread::sleep_for(chrono::seconds(3));
             statusMessage="Saved successfully!";
@@ -628,9 +629,17 @@ void runSimulation(int& playerFloor, int& playerRoom,
                     statusMessage="This entity is non-collectible";
                     continue;
                 }
-                statusMessage="Collected "+ getEntityName(roomEntities[playerFloor-1][playerRoom-1][0]);
-                handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][0], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives);
-                continue;
+                char itemSymbol=roomEntities[playerFloor-1][playerRoom-1][0];
+                if(handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][0], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives))
+                {  
+                    statusMessage=string("Collected ")+ getEntityName(itemSymbol);
+                    continue;
+                }
+                else
+                {
+                    statusMessage="The entity is noncollectible";
+                    continue;
+                }
             }
             else if(entityCounts[playerFloor-1][playerRoom-1]>1)
             {
@@ -676,9 +685,17 @@ void runSimulation(int& playerFloor, int& playerRoom,
                     statusMessage="This entity is non-collectible";
                     continue;
                 }
-                statusMessage="Collected "+ getEntityName(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]);
-                handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][selectItem-1], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives);
-                continue;
+                char itemSymbol=roomEntities[playerFloor-1][playerRoom-1][selectItem-1];
+                if(handleCollectCommand(roomEntities[playerFloor-1][playerRoom-1][selectItem-1], playerFloor, playerRoom, energy, time, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1], inventory, inventoryCount, objectives))
+                {  
+                    statusMessage=string("Collected ")+ getEntityName(itemSymbol);
+                    continue;
+                }
+                else
+                {
+                    statusMessage="The entity is noncollectible";
+                    continue;
+                }
             }
         }
         else if(playerCommand=="inspect")
@@ -787,7 +804,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
                             cout<<"Enter only numbers! Re-enter: ";
                     }
                 }
-                if(handleUnlockCabinetCommand(code, playerFloor, playerRoom, objectives, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1]))
+                if(handleUnlockCabinetCommand(code.c_str(), playerFloor, playerRoom, objectives, score, roomEntities, entityCounts[playerFloor-1][playerRoom-1]))
                 {
                     statusMessage="The cabinet unlocked!";
                     continue;
@@ -893,6 +910,6 @@ void runSimulation(int& playerFloor, int& playerRoom,
         }
     }
     cout<<statusMessage<<endl;
-    writeGameSummaryReport("../../out/game_summary.txt", score, energy, time, objectives, objectives[OBJ_MISSION_WON]);
+    writeGameSummaryReport("out/game_summary.txt", score, energy, time, objectives, objectives[OBJ_MISSION_WON]);
     return;
 }

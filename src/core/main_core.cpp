@@ -4,6 +4,8 @@
 #include "..\..\include\viewer_iface.h"
 #include <iostream>
 
+using namespace std;
+
 int main() {
     // Player State Primitives
     int playerFloor = 1;
@@ -24,8 +26,8 @@ int main() {
     char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM];
     int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR] = { 0 };
 
-    const char* mapFile = "../../data/building.txt";
-    const char* initStateFile = "../../data/initial-state.txt";
+    const char* mapFile = "data/building.txt";
+    const char* initStateFile = "data/initial-state.txt";
 
     if (!loadBuildingMap(mapFile, horizontalConn, roomEntities, entityCounts)) {
         std::cerr << "Error: Could not load " << mapFile << "\n";
@@ -37,10 +39,21 @@ int main() {
         std::cerr << "Error: Could not load " << initStateFile << "\n";
         return 1;
     }
-    if(!validateStartingRoom(playerFloor, playerRoom, horizontalConn))
+    while(true)
     {
-        cout<<"Error: Starting room is inescapable."<<endl;
-        return 1;
+        cout<<"Enter the starting floor (1-"<<NUM_FLOORS<<") and starting room (1-"<<ROOMS_PER_FLOOR<<"): ";
+        if(!(cin>>playerFloor>>playerRoom))
+        {
+            cin.clear();
+            cin.ignore(10000, '\n');
+            cout<<"Invalid input. Enter digits only"<<endl;
+            continue;
+        }
+        if(validateStartingRoom(playerFloor, playerRoom, horizontalConn))
+        {
+            break;
+        }
+        cout<<"The room you chose is inescapable. Choose another room"<<endl;
     }
 
     std::cout << "===========================================\n";

@@ -1,5 +1,5 @@
 #include "..\..\include\level.h"
-#include "util.h"
+#include "..\..\include\util.h"
 #include<fstream>
 #include<string>
 
@@ -83,6 +83,17 @@ bool loadBuildingMap(const char* filename,
                      char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
                      int entityCounts[NUM_FLOORS][ROOMS_PER_FLOOR])
     {
+        for(int i=0; i<NUM_FLOORS; i++)
+        {
+            for(int j=0; j<ROOMS_PER_FLOOR; j++)
+            {
+                entityCounts[i][j]=0;
+                for(int k=0; k<MAX_ENTITIES_PER_ROOM; k++)
+                {
+                    roomEntities[i][j][k]=ENT_NONE;
+                }
+            }
+        }
         ifstream File(filename);
 
         if(!(File.is_open()))
@@ -159,13 +170,13 @@ bool validateStartingRoom(int startFloor, int startRoom,
         int room=startRoom-1;
         bool leftBlock=false;
         bool rightBlock=false;
+        bool verticalExit=false;
 
-        if(room>0)
-        {
-            leftBlock = horizontalConn[floor][room-1]=='#' || horizontalConn[floor][room-1]=='L';
-            rightBlock = (room==ROOMS_PER_FLOOR-1) || (horizontalConn[floor][room]=='#' || horizontalConn[floor][room]=='L');
-        }
-        if(leftBlock && rightBlock)
+        leftBlock = (room==0) || horizontalConn[floor][room-1]=='#' || horizontalConn[floor][room-1]=='L';
+        rightBlock = (room==ROOMS_PER_FLOOR-1) || (horizontalConn[floor][room]=='#' || horizontalConn[floor][room]=='L');
+        verticalExit= (startRoom==1 || ((startRoom==2 || startRoom==3)&&(startFloor==1 || startFloor==2)));
+
+        if((leftBlock && rightBlock) && !verticalExit)
         {
             return false;
         }

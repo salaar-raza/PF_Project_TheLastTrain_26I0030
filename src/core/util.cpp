@@ -1,4 +1,7 @@
 #include "..\..\include\util.h"
+#include<iostream>
+
+using namespace std;
 
 // Primitive helper utilities, clamping, and screen control
 void clearScreen()

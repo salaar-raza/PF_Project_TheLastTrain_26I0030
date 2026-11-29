@@ -280,3 +280,4 @@ void writeGameSummaryReport(const char* filename,
         if(objectives[OBJ_CLUE_7]==true)
             Summary<<"7";
     }
+}

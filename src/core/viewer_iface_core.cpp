@@ -1,5 +1,6 @@
 #include "..\..\include\viewer_iface.h"
-#include "..\..\include\util.h"
+#include "..\..\include\level.h"
+#include "..\..\include\physics.h"
 #include<iostream>
 #include<iomanip>
 #include<stdlib.h>
@@ -11,6 +12,7 @@ void renderDashboard(int playerFloor, int playerRoom, int energy, int time, int 
                      const char inventory[MAX_INVENTORY_CAPACITY], int inventoryCount,
                      int emergencyTripsLeft)
 {
+    setfill(' ');
     cout<<"<=+=+=+=+=+=+=+=+=+=PLAYER-----STATS=+=+=+=+=+=+=+=+=+=>"<<endl;
     
     cout<<"Floor:"<<setw(6)<<playerFloor<<setw(3)<<"|"<<"  Room:"<<setw(5)<<playerRoom<<endl;
@@ -46,9 +48,11 @@ void renderRoomDetails(int floor, int room,
                        const char roomEntities[NUM_FLOORS][ROOMS_PER_FLOOR][MAX_ENTITIES_PER_ROOM],
                        int entityCount)
 {
+    int playerFloor=floor;
+    int playerRoom=room;
     cout<<"+---------"<<"FLOOR:"<<playerFloor<<"-ROOM:"<<playerRoom<<"---------+"<<endl;
     cout<<"|"<<setw(5)<<"ME"<<setw(28)<<"|"<<endl;
-    cout<<"|"<<setw(5)<<" ";
+    cout<<"|"<<setw(6)<<" ";
     for(int i=0; i<MAX_ENTITIES_PER_ROOM; i++)
     {
         cout<<setw(3)<<" ";
@@ -57,8 +61,9 @@ void renderRoomDetails(int floor, int room,
         else
             cout<<roomEntities[playerFloor-1][playerRoom-1][i];
     }
-    cout<<setw(6)<<"|"<<endl;
+    cout<<setw(7)<<"|"<<endl;
     cout<<"+"<<setfill('-')<<setw(33)<<"+"<<endl;
+    setfill(' ');
 }
 void renderAsciiBuilding(int playerFloor,int playerRoom)
 {
@@ -163,6 +168,7 @@ void renderAsciiBuilding(int playerFloor,int playerRoom)
 
 void renderObjectivesChecklist(const bool *objectives)
 {
+    setfill(' ');
     cout<<"<===============OBJECTIVES===============>"<<endl;
     cout<<left<<setw(25)<<"Master Key: "<<(objectives[OBJ_MASTER_KEY] ? "YES":"NO")<<endl;
     cout<<left<<setw(25)<<"Clue 4: "<<(objectives[OBJ_CLUE_4] ? "YES":"NO")<<endl;
