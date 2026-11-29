@@ -593,7 +593,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
         {
             if(inventoryCount>=MAX_INVENTORY_CAPACITY)
             {
-                statusMessage="Inventory limit reached (5/5)!";
+                statusMessage="Inventory limit reached (10/10)!";
                 continue;
             }
             if(entityCounts[playerFloor-1][playerRoom-1]==0)
@@ -774,6 +774,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
                     {
                         statusMessage="Passenger rescued!";
                         objectives[OBJ_PASSENGER_RESCUED]=true;
+                        applyScoreDelta(score, SCORE_RESCUE_PASSENGER);
                         removeItem(inventory, inventoryCount, ENT_MEDICAL_KIT);
                         continue;
                     }
@@ -897,8 +898,9 @@ void runSimulation(int& playerFloor, int& playerRoom,
             if(objectives[OBJ_TRAIN_KEY])
             {
                 applyScoreDelta(score, SCORE_PREPARE_TRAIN);
-                statusMessage="Boarded the train";
+                statusMessage="Boarded the train! You Escaped!";
                 objectives[OBJ_MISSION_WON]=true;
+                applyScoreDelta(score, SCORE_MISSION_VICTORY);
                 objectives[OBJ_MISSION_FAILED]=false;
                 break;
             }

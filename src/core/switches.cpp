@@ -16,7 +16,7 @@ bool installFuseControlPanel(char inventory[MAX_INVENTORY_CAPACITY], int& invent
     {
         removeItem(inventory, inventoryCount, '*');
         objectives[OBJ_FUSE_INSTALLED]=true;
-        applyScoreDelta(score, 20);
+        applyScoreDelta(score, SCORE_INSTALL_FUSE);
         return true;
     }
 }
