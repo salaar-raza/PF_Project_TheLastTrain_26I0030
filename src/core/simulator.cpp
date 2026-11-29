@@ -503,6 +503,13 @@ void runSimulation(int& playerFloor, int& playerRoom,
 
     while(simRunning)
     {
+        if(energy<=0 || time<=0)
+        {
+            statusMessage= (energy<=0?"Game over! Energy depleted :(":"Game over! You ran out of time :(");
+            objectives[OBJ_MISSION_WON]=false;
+            objectives[OBJ_MISSION_FAILED]=true;
+            break;
+        }
         string playerCommand;
         clearScreen();
         cout<<statusMessage<<endl;
@@ -525,6 +532,10 @@ void runSimulation(int& playerFloor, int& playerRoom,
                     targetFloor=(int)playerCommand[0]-'0';
                     targetRoom=(int)playerCommand[1]-'0';
                     break;
+                }
+                else
+                {
+                    cout<<"Invalid input. The floor number must be 1-5 and room must be 1-4"<<endl;
                 }
             }
             else
@@ -558,7 +569,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
             {
                 if(canTraverse(targetFloor, targetRoom, outConnType, inventory, inventoryCount, emergencyTripsLeft, lift2Operational))
                 {
-                    if(playerFloor==targetFloor && horizontalConn[playerFloor][min(playerRoom,targetRoom)]==CONN_LOCKED_DOOR && hasItem(inventory, inventoryCount, ENT_MASTER_KEY))
+                    if(playerFloor==targetFloor && horizontalConn[playerFloor-1][min(playerRoom,targetRoom)-1]==CONN_LOCKED_DOOR && hasItem(inventory, inventoryCount, ENT_MASTER_KEY))
                         handleUseCommand(ENT_MASTER_KEY, playerFloor, playerRoom, energy, time, score, inventory, inventoryCount, objectives);
 
                     handleMoveCommand(targetFloor, targetRoom, playerFloor, playerRoom, energy, time, horizontalConn, inventory, inventoryCount, emergencyTripsLeft, lift2Operational);
@@ -631,6 +642,13 @@ void runSimulation(int& playerFloor, int& playerRoom,
                         break;
                     else
                         cout<<"Enter a valid number: "<<endl;
+                }
+                if(cin.fail())
+                {
+                    cin.clear();
+                    cin.ignore(10000, '\n');
+                    statusMessage="Invalid input! Please enter a number";
+                    continue;
                 }
                 if(roomEntities[playerFloor-1][playerRoom-1][selectItem-1]==ENT_CAT)
                 {
@@ -841,6 +859,13 @@ void runSimulation(int& playerFloor, int& playerRoom,
                     cout<<"Enter a valid number (1-"<<inventoryCount<<"): ";
                 }
             }
+            if(cin.fail())
+            {
+                cin.clear();
+                cin.ignore(10000, '\n');
+                statusMessage="Invalid input! Please enter a number";
+                continue;
+            }
             statusMessage="Item removed!";
             removeItem(inventory, inventoryCount, inventory[itemNumber-1]);
             continue;
@@ -857,6 +882,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
                 applyScoreDelta(score, SCORE_PREPARE_TRAIN);
                 statusMessage="Boarded the train";
                 objectives[OBJ_MISSION_WON]=true;
+                objectives[OBJ_MISSION_FAILED]=false;
                 break;
             }
             else
@@ -866,4 +892,7 @@ void runSimulation(int& playerFloor, int& playerRoom,
             }
         }
     }
+    cout<<statusMessage<<endl;
+    writeGameSummaryReport("../../out/game_summary.txt", score, energy, time, objectives, objectives[OBJ_MISSION_WON]);
+    return;
 }
